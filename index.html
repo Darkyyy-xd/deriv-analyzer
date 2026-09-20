@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deriv Digits Analysis MVP</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a1a; color: #e0e0e0; display: flex; justify-content: center; padding: 20px; }
+        .container { background: #252525; padding: 25px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 100%; max-width: 500px; border: 1px solid #333; }
+        h2 { color: #ff4444; text-align: center; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-size: 14px; color: #aaa; }
+        select, button { width: 100%; padding: 12px; border-radius: 6px; border: none; background: #333; color: white; font-size: 16px; outline: none; }
+        select { border: 1px solid #444; cursor: pointer; }
+        button { background: #ff4444; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.3s; }
+        button:hover { background: #cc0000; }
+        .results { margin-top: 25px; padding-top: 20px; border-top: 1px solid #333; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .stat-card { background: #1e1e1e; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #333; }
+        .stat-val { font-size: 22px; font-weight: bold; color: #00ff88; }
+        .signal { background: #2c3e50; padding: 15px; border-radius: 8px; text-align: center; font-weight: bold; border-left: 5px solid #3498db; }
+        .loader { font-style: italic; color: #888; font-size: 12px; text-align: center; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>LDP Analysis Tool</h2>
+    
+    <div class="form-group">
+        <label>Select Market</label>
+        <select id="market">
+            <option>Volatility 10 (1s) Index</option>
+            <option>Volatility 50 (1s) Index</option>
+            <option>Volatility 100 (1s) Index</option>
+            <option>Volatility 10 Index</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>Trade Type</label>
+        <select id="type">
+            <option>Even / Odd</option>
+            <option>Matches / Differs</option>
+        </select>
+    </div>
+
+    <button onclick="simulateAnalysis()">ANALYZE TICKS</button>
+    <div id="loader" class="loader">Fetching Deriv WebSocket Stream...</div>
+
+    <div class="results" id="results" style="display:none;">
+        <div class="stat-grid">
+            <div class="stat-card">
+                <label>Even Prob.</label>
+                <div class="stat-val">58%</div>
+            </div>
+            <div class="stat-card">
+                <label>Current Streak</label>
+                <div class="stat-val" style="color:#ffcc00">3x Odd</div>
+            </div>
+        </div>
+
+        <div class="signal">
+            SIGNAL: <span style="color:#00ff88">LEAN EVEN</span>
+        </div>
+        <p style="font-size:11px; color:#666; text-align:center; margin-top:10px;">
+            Based on last 50 ticks from Deriv API
+        </p>
+    </div>
+</div>
+
+<script>
+async function simulateAnalysis() {
+    const loader = document.getElementById('loader');
+    const results = document.getElementById('results');
+
+    loader.style.display = 'block';
+    results.style.display = 'none';
+
+    try {
+        const res = await fetch('http://localhost:3000/analyze');
+        const data = await res.json();
+
+        loader.style.display = 'none';
+        results.style.display = 'block'; const evenProb = (data.analysis.even * 100).toFixed(0);
+        const streak = data.streak;
+
+
+        if (data.error) {
+            results.innerHTML = `<p style="color:red">${data.error}</p>`;
+            return;
+        }
+
+        // Extract values
+        const evenProb = (data.analysis.even * 100).toFixed(0);
+        const streak = data.streak;
+
+        // Generate signal logic
+        let signal = "NEUTRAL";
+        if (data.analysis.even > 0.55) signal = "LEAN EVEN";
+        else if (data.analysis.odd > 0.55) signal = "LEAN ODD";
+
+        // Update UI dynamically
+        results.innerHTML = `
+            <div class="stat-grid">
+                <div class="stat-card">
+                    <label>Even Prob.</label>
+                    <div class="stat-val">${evenProb}%</div>
+                </div>
+                <div class="stat-card">
+                    <label>Current Streak</label>
+                    <div class="stat-val" style="color:#ffcc00">
+                        ${streak.count}x ${streak.digit % 2 === 0 ? 'Even' : 'Odd'}
+                    </div>
+                </div>
+            </div>
+
+            <div class="signal">
+                SIGNAL: <span style="color:#00ff88">${signal}</span>
+            </div>
+            <p style="font-size:11px; color:#666; text-align:center; margin-top:10px;">
+                Based on last ${data.analysis.total} ticks
+            </p>
+        `;
+
+    } catch (err) {
+        loader.style.display = 'none';
+        results.style.display = 'block';
+        results.innerHTML = `<p style="color:red">Error connecting to backend</p>`;
+        console.error(err);
+    }
+}
+</script>
+
+</body>
+</html>
